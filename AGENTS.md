@@ -1,0 +1,40 @@
+# isbn4groups
+
+ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins のボード（`data-raw/`）と公開中の Google Sheets で配布するリポジトリ。Claude Code は `CLAUDE.md` からこのファイルを読み込む。
+
+## 構成
+
+- `data-raw/publisher.R`: 出版者一覧の正本。`tibble::tribble()` の表を手で編集し、検査、pins への書き出し、Google Sheets の更新までを 1 本で行う
+- `data-raw/_pins.yaml`、`data-raw/isbn-group4-publisher/<version>/`: `pins::pin_write()` と `pins::write_board_manifest()` が生成する。手で編集しない
+- `README.md`: 列の説明と読み込み例。先頭の表は抜粋
+- `renv.lock`（R 4.4.0）、`pyproject.toml` / `uv.lock`（Python は README の読み込み例の確認用で、Python のコードは無い）
+
+## 出版者を追加・修正する
+
+1. `df_publisher` の `tribble()` に行を足す。列は `houjin_bangou`（法人番号 13 桁）、`code`（出版者記号 2〜7 桁。複数あれば `c()`）、`name`（略称）、`name_full`（正式名）、`url`。不明な値は `NA_character_`
+2. 現存しない・記号が取り消された出版者は、既存の行に倣って `name` の先頭に `_` を付ける。経緯はその行の上にコメントで残す
+3. 行数の検査 `ensurer::ensure(nrow(.) == 1049L)` の数を、追加後の `df_publisher` の行数に更新する。更新し忘れると検査で止まる
+4. 検査までを実行して通ることを確かめる（下記）
+
+## 実行
+
+- 検査だけ（外部へ書き込まない）: `Rscript -e 'library(ensurer); src <- readLines("data-raw/publisher.R"); eval(parse(text = src[seq_len(grep("^# output", src) - 1L)]))'`
+    - ensurer は `library()` で読み込まないと `ensures_that` が見つからずに落ちる
+- `# output` 節の `pins::pin_write()` はボードに新しい版のディレクトリを作る。データを変えたときだけ実行し、生成物も同じコミットに含める
+- **`googlesheets4::write_sheet()`（スクリプト末尾）は公開中のシートを上書きし、ブラウザでの OAuth 認証も要る。エージェントは実行せず、ユーザーに依頼する。** スクリプトを丸ごと `source()` / `Rscript` で実行しない
+
+## コード規約
+
+- R ファイルを編集したら `air format <file>` を実行する。`air.toml` で `tribble()` を整形の対象から外しているので、表の行は手で揃える
+- 関数は `pkg::fun()` で呼ぶ（既存のコードに合わせる）。パイプは `|>`
+- Python は uv で扱う（`uv sync`、`uv run python ...`）。poetry は使わない
+
+## 環境
+
+- ロケールは `LC_COLLATE=C` と `LC_TIME=C` に固定する。`Renviron.example` を R の環境ファイル（プロジェクト直下の `.Renviron`、gitignored）へコピーする。`LC_ALL` は使わない
+- エージェントは `.Renviron` を読まない・書かない（認証情報のファイル扱い）。作成と変更はユーザーが行う
+- `.Rprofile` で `renv/activate.R` の読み込みをコメントアウトしており、現在はユーザーライブラリのパッケージで動いている。renv の再有効化（lockfile は R 4.4.0）は未着手
+
+## 外部への書き込み
+
+Google Sheets の更新と `git push` は、ユーザーの許可を得てから行う。
