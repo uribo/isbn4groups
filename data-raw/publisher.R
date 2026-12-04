@@ -1103,15 +1103,4 @@ pins_resources_local |>
 pins_resources_local |>
   pins::write_board_manifest()
 
-library(httpuv)
-# Create
-# googlesheets4::gs4_create("isbn-group4-publisher",
-#                           sheets = list(`出版者一覧` = df_publisher |>
-#                                           tidyr::unnest(cols = code)))
-# Update
-googlesheets4::write_sheet(
-  df_publisher |>
-    tidyr::unnest(cols = code),
-  ss = googlesheets4::gs4_find("isbn-group4-publisher")$id,
-  sheet = "出版者一覧"
-)
+# The public Google Sheet is updated from this pin by data-raw/update-sheet.R

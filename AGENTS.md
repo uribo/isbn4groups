@@ -4,7 +4,8 @@ ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins �
 
 ## 構成
 
-- `data-raw/publisher.R`: 出版者一覧の正本。`tibble::tribble()` の表を手で編集し、検査、pins への書き出し、Google Sheets の更新までを 1 本で行う
+- `data-raw/publisher.R`: 出版者一覧の正本。`tibble::tribble()` の表を手で編集し、検査と pins への書き出しを行う。外部へは書き込まない
+- `data-raw/update-sheet.R`: 公開中の Google Sheets を pin の CSV で上書きする。publisher.R を読み込まず、pin を読む
 - `data-raw/_pins.yaml`、`data-raw/isbn-group4-publisher/<version>/`: `pins::pin_write()` と `pins::write_board_manifest()` が生成する。手で編集しない
 - `README.md`: 列の説明と読み込み例。先頭の表は抜粋
 - `renv.lock`（R 4.6.2、renv 1.2.4）、`pyproject.toml` / `uv.lock`（Python は README の読み込み例の確認用で、Python のコードは無い）
@@ -20,8 +21,10 @@ ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins �
 
 - 検査だけ（外部へ書き込まない）: `Rscript -e 'src <- readLines("data-raw/publisher.R"); eval(parse(text = src[seq_len(grep("^# output", src) - 1L)]))'`
     - 検査は pointblank で、行数、出版者記号が 2〜7 桁の数字であること、978-4 の範囲（2 桁 00–19、3 桁 200–699、4 桁 7000–8499、5 桁 85000–89999、6 桁 900000–949999、7 桁 9500000–9999999）に入ることを見る。失敗の表示はどの行かを示さないので、止まったら該当の条件で `df_publisher_long` を絞って探す
-- `# output` 節の `pins::pin_write()` はボードに新しい版のディレクトリを作り、前の版を消す（`board_folder()` の既定は版を残さない）。データを変えたときだけ実行し、生成物も同じコミットに含める。Google Sheets に触れずに実行するには、`library(httpuv)` の手前までを評価する
-- **`googlesheets4::write_sheet()`（スクリプト末尾）は公開中のシートを上書きし、ブラウザでの OAuth 認証も要る。エージェントは実行せず、ユーザーに依頼する。** スクリプトを丸ごと `source()` / `Rscript` で実行しない
+- 検査と pins への書き出し: `Rscript data-raw/publisher.R`
+    - `pins::pin_write()` はデータが変わったときだけ新しい版のディレクトリを作り、前の版を消す（`board_folder()` の既定は版を残さない）。変わっていなければ書き込みを飛ばす。新しい版ができたら、生成物もデータの変更と同じコミットに含める
+- **Google Sheets の更新（`data-raw/update-sheet.R`）は公開中のシートを上書きし、ブラウザでの OAuth 認証も要る。エージェントは実行せず、ユーザーに依頼する。** 先に publisher.R で pin を更新し、コミットしてから依頼する
+    - pin の CSV は `pins::pin_read()` で読むと型の推定で出版者記号の先頭の 0 が消える（`"00"` → `0`）。update-sheet.R は `pin_download()` で取った CSV を全列文字列として読む
 
 ## コード規約
 
