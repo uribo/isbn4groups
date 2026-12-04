@@ -13,13 +13,13 @@ ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins �
 
 1. `df_publisher` の `tribble()` に行を足す。列は `houjin_bangou`（法人番号 13 桁）、`code`（出版者記号 2〜7 桁。複数あれば `c()`）、`name`（略称）、`name_full`（正式名）、`url`。不明な値は `NA_character_`
 2. 現存しない・記号が取り消された出版者は、既存の行に倣って `name` の先頭に `_` を付ける。経緯はその行の上にコメントで残す
-3. 行数の検査 `ensurer::ensure(nrow(.) == 1049L)` の数を、追加後の `df_publisher` の行数に更新する。更新し忘れると検査で止まる
+3. 行数の検査 `pointblank::row_count_match(count = 1049L)` の数を、追加後の `df_publisher` の行数に更新する。更新し忘れると検査で止まる
 4. 検査までを実行して通ることを確かめる（下記）
 
 ## 実行
 
-- 検査だけ（外部へ書き込まない）: `Rscript -e 'library(ensurer); src <- readLines("data-raw/publisher.R"); eval(parse(text = src[seq_len(grep("^# output", src) - 1L)]))'`
-    - ensurer は `library()` で読み込まないと `ensures_that` が見つからずに落ちる
+- 検査だけ（外部へ書き込まない）: `Rscript -e 'src <- readLines("data-raw/publisher.R"); eval(parse(text = src[seq_len(grep("^# output", src) - 1L)]))'`
+    - 検査は pointblank で、行数、出版者記号が 2〜7 桁の数字であること、978-4 の範囲（2 桁 00–19、3 桁 200–699、4 桁 7000–8499、5 桁 85000–89999、6 桁 900000–949999、7 桁 9500000–9999999）に入ることを見る。失敗の表示はどの行かを示さないので、止まったら該当の条件で `df_publisher_long` を絞って探す
 - `# output` 節の `pins::pin_write()` はボードに新しい版のディレクトリを作る。データを変えたときだけ実行し、生成物も同じコミットに含める
 - **`googlesheets4::write_sheet()`（スクリプト末尾）は公開中のシートを上書きし、ブラウザでの OAuth 認証も要る。エージェントは実行せず、ユーザーに依頼する。** スクリプトを丸ごと `source()` / `Rscript` で実行しない
 

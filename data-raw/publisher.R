@@ -1068,22 +1068,26 @@ df_publisher <-
 
 df_publisher_long <-
   df_publisher |>
-  ensurer::ensure(nrow(.) == 1049L) |>
+  pointblank::row_count_match(count = 1049L) |>
   tidyr::unnest(cols = code)
 
+# Publisher codes in group 978-4 are prefix-free: the number of digits is
+# determined by the numeric range the code falls in.
 df_publisher_long_mod <-
   df_publisher_long |>
-  dplyr::filter(dplyr::between(stringr::str_length(code), 2, 7)) |>
-  ensurer::ensure(nrow(.) == nrow(df_publisher_long)) |>
+  pointblank::col_vals_regex(columns = code, regex = "^[0-9]{2,7}$") |>
+  pointblank::col_vals_expr(
+    expr = ~ dplyr::case_when(
+      nchar(code) == 2L ~ dplyr::between(as.integer(code), 0L, 19L),
+      nchar(code) == 3L ~ dplyr::between(as.integer(code), 200L, 699L),
+      nchar(code) == 4L ~ dplyr::between(as.integer(code), 7000L, 8499L),
+      nchar(code) == 5L ~ dplyr::between(as.integer(code), 85000L, 89999L),
+      nchar(code) == 6L ~ dplyr::between(as.integer(code), 900000L, 949999L),
+      nchar(code) == 7L ~ dplyr::between(as.integer(code), 9500000L, 9999999L),
+      .default = FALSE
+    )
+  ) |>
   dplyr::arrange(code)
-
-x <-
-  df_publisher_long_mod |>
-  dplyr::pull(code) |>
-  as.numeric()
-# integer(0)でない箇所は間違いの可能性あり
-df_publisher_long_mod[which((x <= dplyr::lead(x)) == FALSE) + 1, ] |>
-  ensurer::ensure(nrow(.) == 0L)
 
 # output ------------------------------------------------------------------
 pins_resources_local <-
