@@ -7,7 +7,7 @@ ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins �
 - `data-raw/publisher.R`: 出版者一覧の正本。`tibble::tribble()` の表を手で編集し、検査、pins への書き出し、Google Sheets の更新までを 1 本で行う
 - `data-raw/_pins.yaml`、`data-raw/isbn-group4-publisher/<version>/`: `pins::pin_write()` と `pins::write_board_manifest()` が生成する。手で編集しない
 - `README.md`: 列の説明と読み込み例。先頭の表は抜粋
-- `renv.lock`（R 4.4.0）、`pyproject.toml` / `uv.lock`（Python は README の読み込み例の確認用で、Python のコードは無い）
+- `renv.lock`（R 4.6.2、renv 1.2.4）、`pyproject.toml` / `uv.lock`（Python は README の読み込み例の確認用で、Python のコードは無い）
 
 ## 出版者を追加・修正する
 
@@ -33,7 +33,7 @@ ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins �
 
 - ロケールは `LC_COLLATE=C` と `LC_TIME=C` に固定する。`Renviron.example` を R の環境ファイル（プロジェクト直下の `.Renviron`、gitignored）へコピーする。`LC_ALL` は使わない
 - エージェントは `.Renviron` を読まない・書かない（認証情報のファイル扱い）。作成と変更はユーザーが行う
-- `.Rprofile` で `renv/activate.R` の読み込みをコメントアウトしており、現在はユーザーライブラリのパッケージで動いている。renv の再有効化（lockfile は R 4.4.0）は未着手
+- パッケージは renv で管理する。lockfile は `publisher.R` が使うパッケージとその依存だけを記録する（暗黙の snapshot）。パッケージを足したら `renv::install()` → `renv::snapshot()` で記録し、`renv::status()` が揃っていることを確かめる
 
 ## 外部への書き込み
 
