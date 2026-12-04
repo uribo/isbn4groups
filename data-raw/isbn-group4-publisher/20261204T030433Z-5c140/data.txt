@@ -1,10 +1,10 @@
 file: isbn-group4-publisher.csv
-file_size: 158183
-pin_hash: a5439bf09e025692
+file_size: 158182
+pin_hash: 5c14011728faa0b1
 type: csv
 title: 'isbn-group4-publisher: a pinned 1563 x 5 data frame'
 description: ISBN13を利用する日本の出版者一覧
 tags: ~
 urls: ~
-created: 20240119T053147Z
+created: 20261204T030433Z
 api_version: 1
