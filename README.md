@@ -23,19 +23,25 @@ ISBN-13における日本語での出版物に関するさまざまなデータ
 |2010001163289 |04   |KADOKAWA     |株式会社KADOKAWA     |https://www.kadokawa.co.jp     |
 |8011001034383 |04   |プレビジョン |株式会社プレビジョン |http://www.spoon01.com         |
 
+`pin_read()` で読むと列の型が推定され、出版者記号の先頭の0が消えます（`00` → `0`）。法人番号も数値になります。次の例のように、`pin_download()` で取得したcsvをすべての列を文字列として読み込んでください。
+
 ### R
 
 ```r
-pins::board_folder("data-raw") |> 
-  pins::pin_read("isbn-group4-publisher")
+pins::board_folder("data-raw") |>
+  pins::pin_download("isbn-group4-publisher") |>
+  read.csv(colClasses = "character", fileEncoding = "UTF-8")
 ```
 
 ### Python
 
 ```python
+import pandas as pd
 from pins import board_folder
+
 board = board_folder("data-raw")
-board.pin_read("isbn-group4-publisher")
+path = board.pin_download("isbn-group4-publisher")[0]
+pd.read_csv(path, dtype=str, keep_default_na=False, na_values=["NA"])
 ```
 
 ## ライセンス
