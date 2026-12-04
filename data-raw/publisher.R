@@ -1,4 +1,4 @@
-df_publisher <- 
+df_publisher <-
   tibble::tribble(
   ~houjin_bangou, ~code, ~name, ~name_full, ~url,
   "6010001010826", "00", "岩波書店", "株式会社岩波書店", "https://www.iwanami.co.jp",
@@ -1066,45 +1066,48 @@ df_publisher <-
   "5010001031765", c("89691", "86248", "8003"), "_洋泉社", "株式会社洋泉社", NA_character_,
 )
 
-df_publisher_long <- 
-  df_publisher |> 
-  ensurer::ensure(nrow(.) == 1049L) |> 
+df_publisher_long <-
+  df_publisher |>
+  ensurer::ensure(nrow(.) == 1049L) |>
   tidyr::unnest(cols = code)
 
-df_publisher_long_mod <- 
-  df_publisher_long |> 
-  dplyr::filter(dplyr::between(stringr::str_length(code), 2, 7)) |> 
-  ensurer::ensure(nrow(.) == nrow(df_publisher_long)) |> 
+df_publisher_long_mod <-
+  df_publisher_long |>
+  dplyr::filter(dplyr::between(stringr::str_length(code), 2, 7)) |>
+  ensurer::ensure(nrow(.) == nrow(df_publisher_long)) |>
   dplyr::arrange(code)
 
-x <- 
-  df_publisher_long_mod |> 
-  dplyr::pull(code) |> 
+x <-
+  df_publisher_long_mod |>
+  dplyr::pull(code) |>
   as.numeric()
 # integer(0)でない箇所は間違いの可能性あり
-df_publisher_long_mod[which((x <= dplyr::lead(x)) == FALSE)+1, ] |> 
+df_publisher_long_mod[which((x <= dplyr::lead(x)) == FALSE) + 1, ] |>
   ensurer::ensure(nrow(.) == 0L)
 
 # output ------------------------------------------------------------------
-pins_resources_local <- 
+pins_resources_local <-
   pins::board_folder(here::here("data-raw"))
-pins_resources_local |> 
+pins_resources_local |>
   pins::pin_write(
-    df_publisher |> 
+    df_publisher |>
       tidyr::unnest(cols = code),
     name = "isbn-group4-publisher",
     description = "ISBN13を利用する日本の出版者一覧",
-    type = "csv")
-pins_resources_local |> 
+    type = "csv"
+  )
+pins_resources_local |>
   pins::write_board_manifest()
 
 library(httpuv)
 # Create
 # googlesheets4::gs4_create("isbn-group4-publisher",
-#                           sheets = list(`出版者一覧` = df_publisher |> 
+#                           sheets = list(`出版者一覧` = df_publisher |>
 #                                           tidyr::unnest(cols = code)))
 # Update
-googlesheets4::write_sheet(df_publisher |> 
-                             tidyr::unnest(cols = code),
-                           ss = googlesheets4::gs4_find("isbn-group4-publisher")$id,
-                           sheet = "出版者一覧")
+googlesheets4::write_sheet(
+  df_publisher |>
+    tidyr::unnest(cols = code),
+  ss = googlesheets4::gs4_find("isbn-group4-publisher")$id,
+  sheet = "出版者一覧"
+)
