@@ -1,0 +1,6 @@
+# Copy this file to the project root as a dotfile named Renviron (gitignored).
+# Fixes sort order and date labels independent of the system locale.
+# Do not set LC_ALL: it also overrides LC_CTYPE and silently breaks
+# comparisons of Japanese strings.
+LC_COLLATE=C
+LC_TIME=C

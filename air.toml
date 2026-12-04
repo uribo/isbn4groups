@@ -1,0 +1,5 @@
+[format]
+line-width = 80
+indent-width = 2
+# Keep the hand-aligned publisher table in data-raw/publisher.R as is
+skip = ["tribble"]
