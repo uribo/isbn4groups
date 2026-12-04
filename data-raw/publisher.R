@@ -1069,6 +1069,22 @@ df_publisher <-
 df_publisher_long <-
   df_publisher |>
   pointblank::row_count_match(count = 1049L) |>
+  pointblank::col_vals_regex(
+    columns = houjin_bangou,
+    regex = "^[0-9]{13}$",
+    na_pass = TRUE
+  ) |>
+  pointblank::col_vals_regex(columns = name, regex = "\\S") |>
+  pointblank::col_vals_regex(
+    columns = name_full,
+    regex = "\\S",
+    na_pass = TRUE
+  ) |>
+  pointblank::col_vals_regex(
+    columns = url,
+    regex = "^https?://\\S+$",
+    na_pass = TRUE
+  ) |>
   tidyr::unnest(cols = code)
 
 # Publisher codes in group 978-4 are prefix-free: the number of digits is
