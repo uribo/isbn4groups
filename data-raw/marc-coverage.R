@@ -21,6 +21,23 @@ if (!nzchar(marc_dir) || !dir.exists(marc_dir)) {
 out_dir <- here::here("data-raw", "marc-coverage")
 dir.create(out_dir, showWarnings = FALSE)
 
+# Versions of the inputs, so that an output can be traced to what made it.
+# The commit is the last one that changed the parquet files, not HEAD, so
+# that changes to the code of 2403marc_python do not look like new data.
+git_marc <- function(...) {
+  system2("git", c("-C", marc_dir, ...), stdout = TRUE)
+}
+if (identical(git_marc("rev-parse", "--is-shallow-repository"), "true")) {
+  stop(
+    "MARC_PARQUET_DIR is in a shallow clone, which hides the last commit ",
+    "that changed data/. Clone with --filter=blob:none instead of --depth."
+  )
+}
+marc_commit <- paste0(
+  git_marc("log", "-1", "--format=%H", "--", "."),
+  if (length(git_marc("status", "--porcelain", "--", ".")) > 0L) "-dirty"
+)
+
 # Names are chosen from books published since the first year of the MARC
 # releases, so that old imprints of renamed publishers do not win.
 recent_from <- 2021L
@@ -224,24 +241,11 @@ df_coverage <-
     df_by_code |> summarise_coverage() |> dplyr::mutate(digits = "all")
   )
 
-# Versions of the inputs, so that an output can be traced to what made it
-marc_commit <- tryCatch(
-  {
-    sha <- system2("git", c("-C", marc_dir, "rev-parse", "HEAD"), stdout = TRUE)
-    dirty <- system2(
-      "git",
-      c("-C", marc_dir, "status", "--porcelain", "--", "."),
-      stdout = TRUE
-    )
-    paste0(sha, if (length(dirty) > 0L) "-dirty")
-  },
-  warning = function(w) NA_character_,
-  error = function(e) NA_character_
-)
 df_source <- tibble::tibble(
   marc_from = min(df_marc$file),
   marc_to = max(df_marc$file),
   marc_commit = marc_commit,
+  generated_on = format(Sys.Date()),
   table_version = pins::pin_meta(
     pins::board_folder(here::here("data-raw")),
     "isbn-group4-publisher"

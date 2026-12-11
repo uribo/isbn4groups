@@ -1,0 +1,107 @@
+# Recount coverage against JAPAN/MARC and open a PR that updates
+# data-raw/marc-coverage/coverage.csv and the coverage section of README.md.
+#
+# Needs the secret MARC_REPO_TOKEN: a fine-grained token with read-only
+# Contents access to uribo/2403marc_python. Opening the PR also needs
+# "Allow GitHub Actions to create and approve pull requests" in the settings.
+name: Update coverage
+
+on:
+  schedule:
+    # Tuesday 10:00 JST; exits early unless the inputs have changed
+    - cron: "0 1 * * 2"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "data-raw/isbn-group4-publisher/**"
+      - "data-raw/jpo-registered.csv"
+      - "data-raw/marc-coverage.R"
+      - "data-raw/readme-coverage.R"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: coverage
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      LC_COLLATE: C
+      LC_TIME: C
+      TZ: Asia/Tokyo
+      MARC_REPO: uribo/2403marc_python
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check whether the inputs have changed
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.MARC_REPO_TOKEN }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The secret MARC_REPO_TOKEN is not set."
+            exit 1
+          fi
+          latest_marc=$(gh api "repos/$MARC_REPO/commits?path=data&per_page=1" --jq '.[0].sha')
+          latest_pin=$(sed -n 's|^- isbn-group4-publisher/\(.*\)/$|\1|p' data-raw/_pins.yaml)
+          read -r recorded_marc recorded_pin < <(python3 -c '
+          import csv
+          row = next(csv.DictReader(open("data-raw/marc-coverage/coverage.csv", encoding="utf-8")))
+          print(row["marc_commit"], row["table_version"])
+          ')
+          echo "MARC data: recorded $recorded_marc, latest $latest_marc"
+          echo "pin: recorded $recorded_pin, latest $latest_pin"
+          if [ "$EVENT" = "schedule" ] && [ "$latest_marc" = "$recorded_marc" ] && [ "$latest_pin" = "$recorded_pin" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fetch the parquet files of 2403marc_python
+        if: steps.check.outputs.run == 'true'
+        env:
+          MARC_REPO_TOKEN: ${{ secrets.MARC_REPO_TOKEN }}
+        run: |
+          # Blobless rather than shallow: the script needs the history to find
+          # the last commit that changed data/.
+          git clone --quiet --filter=blob:none --sparse --no-checkout \
+            "https://x-access-token:${MARC_REPO_TOKEN}@github.com/${MARC_REPO}.git" \
+            "$RUNNER_TEMP/marc"
+          git -C "$RUNNER_TEMP/marc" sparse-checkout set data
+          git -C "$RUNNER_TEMP/marc" checkout --quiet
+
+      - uses: r-lib/actions/setup-r@v2
+        if: steps.check.outputs.run == 'true'
+        with:
+          r-version: renv
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-renv@v2
+        if: steps.check.outputs.run == 'true'
+
+      - name: Recount coverage and rewrite README
+        if: steps.check.outputs.run == 'true'
+        run: |
+          MARC_PARQUET_DIR="$RUNNER_TEMP/marc/data" Rscript data-raw/marc-coverage.R
+          Rscript data-raw/readme-coverage.R
+
+      - uses: peter-evans/create-pull-request@v7
+        if: steps.check.outputs.run == 'true'
+        with:
+          branch: auto/coverage
+          delete-branch: true
+          add-paths: |
+            README.md
+            data-raw/marc-coverage/coverage.csv
+          commit-message: "docs: update coverage against JAPAN/MARC"
+          title: "docs: update coverage against JAPAN/MARC"
+          body: |
+            Recounted by `.github/workflows/coverage.yml` (${{ github.event_name }}).
+            The versions of the inputs are in the last columns of `data-raw/marc-coverage/coverage.csv`.
+            Check that the README credit line names the right JAPAN/MARC releases before merging.
