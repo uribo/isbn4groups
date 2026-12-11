@@ -1119,6 +1119,9 @@ df_jpo_registered <-
     digits = as.integer(code_length),
     n_registered = as.integer(n_registered)
   ) |>
+  # one row for each of 2 to 7 digits, so that no length escapes the check
+  pointblank::col_vals_in_set(columns = digits, set = 2:7) |>
+  pointblank::rows_distinct(columns = digits) |>
   pointblank::row_count_match(count = 6L)
 df_publisher_long_mod |>
   dplyr::filter(!startsWith(name, "_")) |>

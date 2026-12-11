@@ -46,6 +46,13 @@ df_jpo <-
     here::here("data-raw", "jpo-registered.csv"),
     colClasses = "character"
   )
+# This script runs without publisher.R, so check the rows here as well.
+stopifnot(
+  "jpo-registered.csv needs exactly one row for each of 2 to 7 and single" = identical(
+    sort(df_jpo$code_length),
+    sort(c(as.character(2:7), "single"))
+  )
+)
 jpo_as_of <- unique(df_jpo$as_of)
 stopifnot(length(jpo_as_of) == 1L)
 
