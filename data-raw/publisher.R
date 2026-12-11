@@ -1105,6 +1105,29 @@ df_publisher_long_mod <-
   ) |>
   dplyr::arrange(code)
 
+# Registered publisher codes by number of digits, from the Japan ISBN agency
+# (JPO) as of 2024-03-31: https://jpo.or.jp/business/business01.html
+# Codes of active publishers must not outnumber the registered ones, and the
+# two-digit range 00-19 is fully allocated, so it must be complete here.
+df_publisher_long_mod |>
+  dplyr::filter(!startsWith(name, "_")) |>
+  dplyr::distinct(code) |>
+  dplyr::count(digits = nchar(code)) |>
+  dplyr::right_join(
+    tibble::tibble(
+      digits = 2:7,
+      n_registered = c(20L, 265L, 930L, 3378L, 16689L, 13932L)
+    ),
+    by = "digits"
+  ) |>
+  dplyr::mutate(n = dplyr::coalesce(n, 0L)) |>
+  pointblank::col_vals_lte(
+    columns = n,
+    value = pointblank::vars(n_registered)
+  ) |>
+  pointblank::col_vals_expr(expr = ~ digits != 2L | n == n_registered) |>
+  invisible()
+
 # output ------------------------------------------------------------------
 pins_resources_local <-
   pins::board_folder(here::here("data-raw"))
