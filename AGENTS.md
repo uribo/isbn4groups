@@ -6,7 +6,7 @@ ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins �
 
 - `data-raw/publisher.R`: 出版者一覧の正本。`tibble::tribble()` の表を手で編集し、検査と pins への書き出しを行う。外部へは書き込まない
 - `data-raw/update-sheet.R`: 公開中の Google Sheets を pin の CSV で上書きする。publisher.R を読み込まず、pin を読む
-- `data-raw/marc-coverage.R`: JAPAN/MARC（国立国会図書館の書誌データ）のレコードを出版者記号ごとに数え、pin を読んで本表と突き合わせる。冊数で重みを付けた収録率と、記号ごとの最も多い出版者名を `data-raw/marc-coverage/`（gitignored）に書き出す。入力は uribo/2403marc_python の parquet
+- `data-raw/marc-coverage.R`: JAPAN/MARC（国立国会図書館の書誌データ）のレコードを出版者記号ごとに数え、pin を読んで本表と突き合わせる。桁別の収録率（冊数で重み付け）を `data-raw/marc-coverage/coverage.csv` に、記号ごとの集計を `by_code.csv`（gitignored）に書き出す。入力は uribo/2403marc_python の parquet
 - `data-raw/_pins.yaml`、`data-raw/isbn-group4-publisher/<version>/`: `pins::pin_write()` と `pins::write_board_manifest()` が生成する。手で編集しない
 - `README.md`: 列の説明と読み込み例。先頭の表は抜粋
 - `renv.lock`（R 4.6.2、renv 1.3.1）、`pyproject.toml` / `uv.lock`（Python は README の読み込み例の確認用で、Python のコードは無い）
@@ -27,7 +27,10 @@ ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins �
 - JAPAN/MARC での収録率の集計: `MARC_PARQUET_DIR=<2403marc_python の data/> Rscript data-raw/marc-coverage.R`（約 40 秒）
     - 出力の `by_code.csv` は記号ごとに 1 行で、`status`（`active` / `defunct` / `absent`）とレコード数を持つ。最も多い出版者名とその割合、本表の名前と一致するか（`name_match`）も持つ
     - 出版者名は 2021 年以降に刊行されたレコードから選ぶ。旧社名より現在の社名が出やすくするためである
-    - 出力は JAPAN/MARC の出版者名を含むので、コミットしない。本表に足す名前は、出力を手がかりに人が確かめて決める
+    - `coverage.csv` は README の「収録状況」の数字の根拠なので、コミットする。README の表を書き換えたら、同じコミットに含める
+    - `by_code.csv` はコミットしない。入力が毎週増え、1 分足らずで作り直せるためである。本表に足す名前は、この出力を手がかりに人が確かめて決める
+    - どちらの出力にも入力の版（`marc_from` / `marc_to`、2403marc_python のコミット SHA、pin の版）が入る
+    - JAPAN/MARC は無償で使えるが、出典と加工したことを書く条件がある（https://www.ndl.go.jp/data/data_service/quickguide#use ）。README の出典の行は、集計し直したら提供分の範囲と日付を更新する
 - **Google Sheets の更新（`data-raw/update-sheet.R`）は公開中のシートを上書きし、ブラウザでの OAuth 認証も要る。エージェントは実行せず、ユーザーに依頼する。** 先に publisher.R で pin を更新し、コミットしてから依頼する
     - pin の CSV は `pins::pin_read()` で読むと型の推定で出版者記号の先頭の 0 が消える（`"00"` → `0`）。update-sheet.R は `pin_download()` で取った CSV を全列文字列として読む
 

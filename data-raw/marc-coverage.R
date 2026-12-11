@@ -3,8 +3,16 @@
 #
 # Input: the parquet partitions of uribo/2403marc_python (data/file=jmo*/),
 # given by the MARC_PARQUET_DIR environment variable.
-# Output: CSV files in data-raw/marc-coverage/ (gitignored). They carry
-# publisher names taken from JAPAN/MARC, so they stay out of the repository.
+# Output, in data-raw/marc-coverage/:
+# - coverage.csv: coverage by number of digits. Committed, as the source of
+#   the figures in README.md.
+# - by_code.csv: one row per code (gitignored). The input grows every week
+#   and the script reruns in under a minute, so it is rebuilt when needed.
+# Both record the versions of their inputs (JAPAN/MARC releases, commit of
+# 2403marc_python, version of the pin).
+#
+# JAPAN/MARC is free to use, with a credit and a note that it was processed:
+# https://www.ndl.go.jp/data/data_service/quickguide#use
 
 marc_dir <- Sys.getenv("MARC_PARQUET_DIR")
 if (!nzchar(marc_dir) || !dir.exists(marc_dir)) {
@@ -198,8 +206,14 @@ summarise_coverage <- function(df) {
     codes_in_marc = dplyr::n(),
     codes_in_table = sum(status != "absent"),
     records = sum(n_records),
-    pct_active = 100 * sum(n_records[status == "active"]) / sum(n_records),
-    pct_incl_defunct = 100 * sum(n_records[status != "absent"]) / sum(n_records)
+    pct_active = round(
+      100 * sum(n_records[status == "active"]) / sum(n_records),
+      1
+    ),
+    pct_incl_defunct = round(
+      100 * sum(n_records[status != "absent"]) / sum(n_records),
+      1
+    )
   )
 }
 df_coverage <-
@@ -209,6 +223,32 @@ df_coverage <-
       summarise_coverage(),
     df_by_code |> summarise_coverage() |> dplyr::mutate(digits = "all")
   )
+
+# Versions of the inputs, so that an output can be traced to what made it
+marc_commit <- tryCatch(
+  {
+    sha <- system2("git", c("-C", marc_dir, "rev-parse", "HEAD"), stdout = TRUE)
+    dirty <- system2(
+      "git",
+      c("-C", marc_dir, "status", "--porcelain", "--", "."),
+      stdout = TRUE
+    )
+    paste0(sha, if (length(dirty) > 0L) "-dirty")
+  },
+  warning = function(w) NA_character_,
+  error = function(e) NA_character_
+)
+df_source <- tibble::tibble(
+  marc_from = min(df_marc$file),
+  marc_to = max(df_marc$file),
+  marc_commit = marc_commit,
+  table_version = pins::pin_meta(
+    pins::board_folder(here::here("data-raw")),
+    "isbn-group4-publisher"
+  )$local$version
+)
+df_by_code <- dplyr::cross_join(df_by_code, df_source)
+df_coverage <- dplyr::cross_join(df_coverage, df_source)
 
 utils::write.csv(
   df_by_code,
