@@ -245,7 +245,8 @@ df_source <- tibble::tibble(
   marc_from = min(df_marc$file),
   marc_to = max(df_marc$file),
   marc_commit = marc_commit,
-  generated_on = format(Sys.Date()),
+  # JST regardless of TZ: r-lib/actions/setup-r sets TZ=UTC on GitHub Actions
+  generated_on = format(Sys.time(), "%Y-%m-%d", tz = "Asia/Tokyo"),
   table_version = pins::pin_meta(
     pins::board_folder(here::here("data-raw")),
     "isbn-group4-publisher"

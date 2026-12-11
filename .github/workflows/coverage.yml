@@ -33,7 +33,6 @@ jobs:
     env:
       LC_COLLATE: C
       LC_TIME: C
-      TZ: Asia/Tokyo
       MARC_REPO: uribo/2403marc_python
     steps:
       - uses: actions/checkout@v4
