@@ -1106,20 +1106,25 @@ df_publisher_long_mod <-
   dplyr::arrange(code)
 
 # Registered publisher codes by number of digits, from the Japan ISBN agency
-# (JPO) as of 2024-03-31: https://jpo.or.jp/business/business01.html
+# (JPO): https://jpo.or.jp/business/business01.html (date in `as_of`).
 # Codes of active publishers must not outnumber the registered ones, and the
 # two-digit range 00-19 is fully allocated, so it must be complete here.
+df_jpo_registered <-
+  utils::read.csv(
+    here::here("data-raw", "jpo-registered.csv"),
+    colClasses = "character"
+  ) |>
+  dplyr::filter(code_length != "single") |>
+  dplyr::transmute(
+    digits = as.integer(code_length),
+    n_registered = as.integer(n_registered)
+  ) |>
+  pointblank::row_count_match(count = 6L)
 df_publisher_long_mod |>
   dplyr::filter(!startsWith(name, "_")) |>
   dplyr::distinct(code) |>
   dplyr::count(digits = nchar(code)) |>
-  dplyr::right_join(
-    tibble::tibble(
-      digits = 2:7,
-      n_registered = c(20L, 265L, 930L, 3378L, 16689L, 13932L)
-    ),
-    by = "digits"
-  ) |>
+  dplyr::right_join(df_jpo_registered, by = "digits") |>
   dplyr::mutate(n = dplyr::coalesce(n, 0L)) |>
   pointblank::col_vals_lte(
     columns = n,
