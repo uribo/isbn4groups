@@ -6,9 +6,10 @@ ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins �
 
 - `data-raw/publisher.R`: 出版者一覧の正本。`tibble::tribble()` の表を手で編集し、検査と pins への書き出しを行う。外部へは書き込まない
 - `data-raw/update-sheet.R`: 公開中の Google Sheets を pin の CSV で上書きする。publisher.R を読み込まず、pin を読む
+- `data-raw/marc-coverage.R`: JAPAN/MARC（国立国会図書館の書誌データ）のレコードを出版者記号ごとに数え、pin を読んで本表と突き合わせる。冊数で重みを付けた収録率と、記号ごとの最も多い出版者名を `data-raw/marc-coverage/`（gitignored）に書き出す。入力は uribo/2403marc_python の parquet
 - `data-raw/_pins.yaml`、`data-raw/isbn-group4-publisher/<version>/`: `pins::pin_write()` と `pins::write_board_manifest()` が生成する。手で編集しない
 - `README.md`: 列の説明と読み込み例。先頭の表は抜粋
-- `renv.lock`（R 4.6.2、renv 1.2.4）、`pyproject.toml` / `uv.lock`（Python は README の読み込み例の確認用で、Python のコードは無い）
+- `renv.lock`（R 4.6.2、renv 1.3.1）、`pyproject.toml` / `uv.lock`（Python は README の読み込み例の確認用で、Python のコードは無い）
 
 ## 出版者を追加・修正する
 
@@ -23,6 +24,10 @@ ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins �
     - 検査は pointblank で、行数、法人番号が 13 桁の数字であること、`name` が空でないこと、`url` が `http(s)://` で始まること、出版者記号が 2〜7 桁の数字であること、978-4 の範囲（2 桁 00–19、3 桁 200–699、4 桁 7000–8499、5 桁 85000–89999、6 桁 900000–949999、7 桁 9500000–9999999）に入ることを見る。さらに、現存する出版者の記号を重複を除いて桁ごとに数え、JPO の登録数を超えないことと、2 桁の 20 個がすべてそろっていることを見る。登録数は https://jpo.or.jp/business/business01.html の 2024-03-31 現在の値である。JPO が登録数を更新したら `n_registered` を書き換える。失敗の表示はどの行かを示さないので、止まったら該当の条件で `df_publisher_long` を絞って探す
 - 検査と pins への書き出し: `Rscript data-raw/publisher.R`
     - `pins::pin_write()` はデータが変わったときだけ新しい版のディレクトリを作り、前の版を消す（`board_folder()` の既定は版を残さない）。変わっていなければ書き込みを飛ばす。新しい版ができたら、生成物もデータの変更と同じコミットに含める
+- JAPAN/MARC での収録率の集計: `MARC_PARQUET_DIR=<2403marc_python の data/> Rscript data-raw/marc-coverage.R`（約 40 秒）
+    - 出力の `by_code.csv` は記号ごとに 1 行で、`status`（`active` / `defunct` / `absent`）とレコード数を持つ。最も多い出版者名とその割合、本表の名前と一致するか（`name_match`）も持つ
+    - 出版者名は 2021 年以降に刊行されたレコードから選ぶ。旧社名より現在の社名が出やすくするためである
+    - 出力は JAPAN/MARC の出版者名を含むので、コミットしない。本表に足す名前は、出力を手がかりに人が確かめて決める
 - **Google Sheets の更新（`data-raw/update-sheet.R`）は公開中のシートを上書きし、ブラウザでの OAuth 認証も要る。エージェントは実行せず、ユーザーに依頼する。** 先に publisher.R で pin を更新し、コミットしてから依頼する
     - pin の CSV は `pins::pin_read()` で読むと型の推定で出版者記号の先頭の 0 が消える（`"00"` → `0`）。update-sheet.R は `pin_download()` で取った CSV を全列文字列として読む
 
@@ -36,7 +41,7 @@ ISBN-13 の日本語グループ（978-4）の出版者一覧を作り、pins �
 
 - ロケールは `LC_COLLATE=C` と `LC_TIME=C` に固定する。`Renviron.example` を R の環境ファイル（プロジェクト直下の `.Renviron`、gitignored）へコピーする。`LC_ALL` は使わない
 - エージェントは `.Renviron` を読まない・書かない（認証情報のファイル扱い）。作成と変更はユーザーが行う
-- パッケージは renv で管理する。lockfile は `publisher.R` が使うパッケージとその依存だけを記録する（暗黙の snapshot）。パッケージを足したら `renv::install()` → `renv::snapshot()` で記録し、`renv::status()` が揃っていることを確かめる
+- パッケージは renv で管理する。lockfile は `data-raw/` の R スクリプトが使うパッケージとその依存だけを記録する（暗黙の snapshot）。パッケージを足したら `renv::install()` → `renv::snapshot()` で記録し、`renv::status()` が揃っていることを確かめる
 
 ## 外部への書き込み
 
